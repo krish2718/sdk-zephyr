@@ -710,6 +710,12 @@ void nrf_wifi_if_init_zep(struct net_if *iface)
 		return;
 	}
 
+	/* Initialise vif_lock once, here rather than in nrf_wifi_if_start_zep():
+	 * re-initialising it while it is held drops both the ownership and any
+	 * thread already pending on it.
+	 */
+	k_mutex_init(&vif_ctx_zep->vif_lock);
+
 	rpu_ctx_zep = vif_ctx_zep->rpu_ctx_zep;
 
 	if (!rpu_ctx_zep) {
@@ -828,7 +834,7 @@ int nrf_wifi_if_start_zep(const struct device *dev)
 			LOG_ERR("%s: nrf_wifi_fmac_dev_add_zep failed",
 				__func__);
 			ret = -EIO;
-			goto out;
+			goto unlock;
 		}
 		fmac_dev_added = true;
 		LOG_DBG("%s: FMAC device added", __func__);
@@ -863,7 +869,6 @@ int nrf_wifi_if_start_zep(const struct device *dev)
 		goto dev_rem;
 	}
 
-	k_mutex_init(&vif_ctx_zep->vif_lock);
 	vif_ctx_zep->if_type = add_vif_info.iftype;
 
 	/* Check if user has provided a valid MAC address, if not
@@ -942,7 +947,7 @@ int nrf_wifi_if_start_zep(const struct device *dev)
 
 	ret = 0;
 
-	goto out;
+	goto unlock;
 del_vif:
 	status = nrf_wifi_sys_fmac_del_vif(rpu_ctx_zep->rpu_ctx, vif_ctx_zep->vif_idx);
 	if (status != NRF_WIFI_STATUS_SUCCESS) {
@@ -954,8 +959,9 @@ dev_rem:
 	if (fmac_dev_added) {
 		nrf_wifi_fmac_dev_rem_zep(&rpu_drv_priv_zep);
 	}
-out:
+unlock:
 	k_mutex_unlock(&vif_ctx_zep->vif_lock);
+out:
 	return ret;
 }
 
@@ -985,7 +991,7 @@ int nrf_wifi_if_stop_zep(const struct device *dev)
 	ret = k_mutex_lock(&vif_ctx_zep->vif_lock, K_FOREVER);
 	if (ret != 0) {
 		LOG_ERR("%s: Failed to lock vif_lock", __func__);
-		goto unlock;
+		goto out;
 	}
 
 	rpu_ctx_zep = vif_ctx_zep->rpu_ctx_zep;
@@ -1226,7 +1232,7 @@ int nrf_wifi_if_set_config_zep(const struct device *dev,
 		    config->promisc_mode) {
 			LOG_ERR("%s: Driver promisc mode setting is same as configured setting",
 				__func__);
-			goto out;
+			goto unlock;
 		}
 
 		if (config->promisc_mode) {
@@ -1242,7 +1248,7 @@ int nrf_wifi_if_set_config_zep(const struct device *dev,
 
 		if (ret != NRF_WIFI_STATUS_SUCCESS) {
 			LOG_ERR("%s: mode set operation failed", __func__);
-			goto out;
+			goto unlock;
 		}
 	}
 #endif
