@@ -81,4 +81,17 @@ int nrf_wifi_coex_config_non_pta(bool separate_antennas, bool is_sr_protocol_ble
  */
 int nrf_wifi_coex_hw_reset(void);
 
+/**
+ * @brief Re-apply the last PTA and non-PTA coexistence configuration.
+ *
+ * The coexistence hardware loses its configuration when the RPU is cold
+ * booted. Called by the driver after the RPU is brought up again; does
+ * nothing if no configuration was applied since boot or the last
+ * nrf_wifi_coex_hw_reset().
+ *
+ * @retval 0 Configuration restored, or nothing to restore.
+ * @retval -1 Sending the configuration to the RPU failed.
+ */
+int nrf_wifi_coex_config_restore(void);
+
 #endif /* __COEX_H__ */

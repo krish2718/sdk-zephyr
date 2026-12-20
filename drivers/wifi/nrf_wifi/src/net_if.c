@@ -31,6 +31,9 @@ LOG_MODULE_DECLARE(wifi_nrf, CONFIG_WIFI_NRF70_LOG_LEVEL);
 #include "fmac_main.h"
 #include "wpa_supp_if.h"
 #include "net_if.h"
+#ifdef CONFIG_NRF70_SR_COEX
+#include "coex.h"
+#endif /* CONFIG_NRF70_SR_COEX */
 
 #ifdef CONFIG_NRF70_STA_MODE
 static struct net_if_mcast_monitor mcast_monitor;
@@ -829,6 +832,12 @@ int nrf_wifi_if_start_zep(const struct device *dev)
 		}
 		fmac_dev_added = true;
 		LOG_DBG("%s: FMAC device added", __func__);
+
+#ifdef CONFIG_NRF70_SR_COEX
+		if (nrf_wifi_coex_config_restore() != 0) {
+			LOG_WRN("%s: Failed to restore coexistence configuration", __func__);
+		}
+#endif /* CONFIG_NRF70_SR_COEX */
 	}
 
 	fmac_dev_ctx = rpu_ctx_zep->rpu_ctx;

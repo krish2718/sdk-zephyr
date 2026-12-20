@@ -124,6 +124,20 @@ const uint32_t ch_config_sep_non_ble[] = {
 	0x00000000
 };
 
+/* Coexistence hardware registers live in the RPU and are lost whenever the
+ * RPU is cold booted (interface down/up, RPU recovery), so keep the last
+ * configuration applied by the application to restore it.
+ */
+static struct {
+	bool non_pta_valid;
+	bool non_pta_separate_antennas;
+	bool non_pta_is_sr_protocol_ble;
+	bool pta_valid;
+	enum nrf_wifi_pta_wlan_op_band pta_wlan_band;
+	bool pta_separate_antennas;
+	bool pta_is_sr_protocol_ble;
+} coex_cfg;
+
 int nrf_wifi_coex_config_non_pta(bool separate_antennas, bool is_sr_protocol_ble)
 {
 	enum nrf_wifi_status status = NRF_WIFI_STATUS_FAIL;
@@ -167,6 +181,10 @@ int nrf_wifi_coex_config_non_pta(bool separate_antennas, bool is_sr_protocol_ble
 	if (status != NRF_WIFI_STATUS_SUCCESS) {
 		return -1;
 	}
+
+	coex_cfg.non_pta_valid = true;
+	coex_cfg.non_pta_separate_antennas = separate_antennas;
+	coex_cfg.non_pta_is_sr_protocol_ble = is_sr_protocol_ble;
 
 	return 0;
 }
@@ -227,8 +245,38 @@ int nrf_wifi_coex_config_pta(enum nrf_wifi_pta_wlan_op_band wlan_band, bool sepa
 		return -1;
 	}
 
+	coex_cfg.pta_valid = true;
+	coex_cfg.pta_wlan_band = wlan_band;
+	coex_cfg.pta_separate_antennas = separate_antennas;
+	coex_cfg.pta_is_sr_protocol_ble = is_sr_protocol_ble;
+
 	return 0;
 }
+
+int nrf_wifi_coex_config_restore(void)
+{
+	int ret;
+
+	if (coex_cfg.non_pta_valid) {
+		ret = nrf_wifi_coex_config_non_pta(coex_cfg.non_pta_separate_antennas,
+						   coex_cfg.non_pta_is_sr_protocol_ble);
+		if (ret != 0) {
+			return ret;
+		}
+	}
+
+	if (coex_cfg.pta_valid) {
+		ret = nrf_wifi_coex_config_pta(coex_cfg.pta_wlan_band,
+					       coex_cfg.pta_separate_antennas,
+					       coex_cfg.pta_is_sr_protocol_ble);
+		if (ret != 0) {
+			return ret;
+		}
+	}
+
+	return 0;
+}
+
 #ifdef CONFIG_NRF70_SR_COEX_RF_SWITCH
 int nrf_wifi_config_sr_switch(bool separate_antennas)
 {
@@ -284,6 +332,9 @@ int nrf_wifi_coex_hw_reset(void)
 		LOG_ERR("CH reset configuration failed");
 		return -1;
 	}
+
+	coex_cfg.non_pta_valid = false;
+	coex_cfg.pta_valid = false;
 
 	return 0;
 }
