@@ -158,6 +158,9 @@ static void nrf_wifi_rpu_recovery_work_handler(struct k_work *work)
 #else
 	LOG_DBG("%s: Bringing the interface down", __func__);
 #endif
+#ifdef CONFIG_NRF_WIFI_RPU_RECOVERY_DEBUG
+	int64_t down_start_ms = k_uptime_get();
+#endif
 	/* This indirectly does a cold-boot of RPU */
 	ret = net_if_down(vif_ctx_zep->zep_net_if_ctx);
 	if (ret) {
@@ -167,6 +170,11 @@ static void nrf_wifi_rpu_recovery_work_handler(struct k_work *work)
 	} else {
 		rpu_ctx_zep->rpu_recovery_success++;
 	}
+#ifdef CONFIG_NRF_WIFI_RPU_RECOVERY_DEBUG
+	LOG_ERR("%s: Interface down done (ret %d, %lld ms), bring-up in %d ms",
+		__func__, ret, k_uptime_get() - down_start_ms,
+		CONFIG_NRF_WIFI_RPU_RECOVERY_PROPAGATION_DELAY_MS);
+#endif
 	/* Continue recovery process after delay without blocking system workqueue.
 	 * Mutex is released in the next phase.
 	 */
